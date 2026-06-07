@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>氣泡大逃殺：打破同溫層之門</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 html2canvas (用於將證書 HTML 轉成可儲存的 PNG 圖片) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- 載入 Google Fonts "Inter" 與 繁中字體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        cyber: {
+                            bg: '#f8fafc', /* 淺色 Slate-50 背景 */
+                            card: '#ffffff', /* 純白卡片 */
+                            primary: '#6366f1', /* 皇家藍/靛藍 */
+                            secondary: '#ec4899', /* 玫瑰粉紅 */
+                            cyan: '#0d9488', /* 沉穩青翠 */
+                            success: '#10b981', /* 翡翠綠 */
+                            warning: '#f59e0b', /* 琥珀金 */
+                            danger: '#ef4444' /* 烈焰紅 */
+                        }
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-12px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 網頁基礎字型大小升級 - 確保全局閱讀感提升 */
+        body {
+            font-size: 20px; /* 全局預設 20px 以上 */
+        }
+
+        /* 自訂淺色滾動條 */
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 6px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        
+        /* 淺色版霓虹立體邊框效果 */
+        .neon-border {
+            box-shadow: 0 10px 25px -5px rgba(99, 102, 241, 0.15), 0 8px 10px -6px rgba(99, 102, 241, 0.15);
+            border: 2px solid rgba(99, 102, 241, 0.3);
+        }
+        .neon-border-cyan {
+            box-shadow: 0 10px 25px -5px rgba(13, 148, 136, 0.15), 0 8px 10px -6px rgba(13, 148, 136, 0.15);
+            border: 2px solid rgba(13, 148, 136, 0.3);
+        }
+        
+        /* 氣泡動態放大效果 */
+        .bubble-item {
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .bubble-item:hover {
+            transform: scale(1.03) translateY(-4px);
+        }
+    </style>
+</head>
+<body class="bg-cyber-bg text-slate-800 font-sans min-h-full flex flex-col justify-between overflow-x-hidden selection:bg-indigo-100 selection:text-indigo-950">
+
+    <script>
+        // Web Audio API 簡易音效合成器 (免外部音檔加載)
+        const SoundEffects = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            playClick() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(550, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(180, this.ctx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.12);
+            },
+            playSuccess() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const playNote = (freq, delay, duration) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + delay);
+                    gain.gain.setValueAtTime(0.2, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + delay + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + delay);
+                    osc.stop(now + delay + duration);
+                };
+                playNote(523.25, 0, 0.18); // C5
+                playNote(659.25, 0.1, 0.18); // E5
+                playNote(783.99, 0.2, 0.18); // G5
+                playNote(1046.50, 0.3, 0.35); // C6
+            },
+            playWrong() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(60, this.ctx.currentTime + 0.35);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.35);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.35);
+            },
+            playLaser() {
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(900, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(130, this.ctx.currentTime + 0.18);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.18);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.18);
+            },
+            playLevelClear() {
+                this.init();
+                const now = this.ctx.currentTime;
+                const notes = [523, 587, 659, 698, 784, 880, 988, 1047, 1318];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+                    gain.gain.setValueAtTime(0.12, now + idx * 0.09);
+                    gain.gain.exponentialRampToValueAtTime(0.005, now + idx * 0.09 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.09);
+                    osc.stop(now + idx * 0.09 + 0.28);
+                });
+            }
+        };
+    </script>
+
+    <!-- 淺色動態背景光暈 (Aurora-vibe) -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-100/60 blur-[130px] animate-pulse-slow"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-pink-100/60 blur-[130px] animate-pulse-slow" style="animation-delay: 2s;"></div>
+        <div class="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:5rem_5rem] opacity-30"></div>
+    </div>
+
+    <!-- 頂部導覽列：遊戲進度與標題 -->
+    <header class="relative z-10 w-full max-w-7xl mx-auto px-4 py-6 flex flex-col md:flex-row items-center justify-between gap-6 border-b border-slate-200">
+        <div class="flex items-center gap-4">
+            <div class="bg-gradient-to-tr from-indigo-600 to-pink-500 p-3.5 rounded-2xl shadow-md shadow-indigo-200">
+                <i class="fa-solid fa-circle-nodes text-3xl text-white"></i>
+            </div>
+            <div>
+                <h1 class="text-3xl md:text-4xl font-extrabold tracking-wider bg-gradient-to-r from-indigo-700 via-pink-600 to-teal-600 bg-clip-text text-transparent">
+                    氣泡大逃殺
+                </h1>
+                <p class="text-lg text-slate-500 tracking-wider font-medium">打破同溫層之門 • 媒體識讀挑戰</p>
+            </div>
+        </div>
+
+        <!-- 四道鎖進度條 -->
+        <div class="flex flex-wrap items-center justify-center gap-4 bg-white border border-slate-200 px-6 py-3 rounded-2xl shadow-sm">
+            <span class="text-lg text-slate-600 font-bold mr-2">大門密碼鎖：</span>
+            
+            <!-- Lock O -->
+            <div id="lock-indicator-O" class="flex flex-col items-center">
+                <div class="w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-slate-100 text-slate-400 font-black border border-slate-300 transition-all duration-300">O</div>
+                <span class="text-xs text-slate-500 mt-1 font-bold">觀察</span>
+            </div>
+            <div class="h-[2px] w-5 bg-slate-300" id="line-O"></div>
+            
+            <!-- Lock P -->
+            <div id="lock-indicator-P" class="flex flex-col items-center">
+                <div class="w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-slate-100 text-slate-400 font-black border border-slate-300 transition-all duration-300">P</div>
+                <span class="text-xs text-slate-500 mt-1 font-bold">審慎</span>
+            </div>
+            <div class="h-[2px] w-5 bg-slate-300" id="line-P"></div>
+
+            <!-- Lock E -->
+            <div id="lock-indicator-E" class="flex flex-col items-center">
+                <div class="w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-slate-100 text-slate-400 font-black border border-slate-300 transition-all duration-300">E</div>
+                <span class="text-xs text-slate-500 mt-1 font-bold">探索</span>
+            </div>
+            <div class="h-[2px] w-5 bg-slate-300" id="line-E"></div>
+
+            <!-- Lock N -->
+            <div id="lock-indicator-N" class="flex flex-col items-center">
+                <div class="w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-slate-100 text-slate-400 font-black border border-slate-300 transition-all duration-300">N</div>
+                <span class="text-xs text-slate-500 mt-1 font-bold">建構</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 py-8 flex flex-col justify-center items-center">
+        
+        <!-- 自訂消息提示盒 (替代傳統 alert) -->
+        <div id="msg-box" class="hidden fixed top-8 left-1/2 transform -translate-x-1/2 z-50 bg-white border-4 border-indigo-500 rounded-3xl shadow-2xl p-6 max-w-lg w-[95%] text-center animate-bounce">
+            <div class="flex items-center gap-4 justify-center mb-3">
+                <i id="msg-icon" class="fa-solid fa-triangle-exclamation text-amber-500 text-3xl animate-pulse"></i>
+                <h4 id="msg-title" class="font-extrabold text-slate-900 text-2xl">系統提示</h4>
+            </div>
+            <p id="msg-content" class="text-xl text-slate-700 font-medium mb-4 leading-relaxed">這是提示內容</p>
+            <button onclick="closeMsgBox()" class="px-8 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-lg font-bold rounded-xl shadow-md transition-colors">確認</button>
+        </div>
+
+        <!-- 遊戲主舞台 -->
+        <div class="w-full bg-white border border-slate-200 rounded-3xl p-6 md:p-10 shadow-xl overflow-hidden relative min-h-[600px] flex flex-col">
+            
+            <!-- 關卡1: 遊戲登入/前言 -->
+            <div id="screen-intro" class="flex flex-col items-center justify-center text-center my-auto py-6">
+                <div class="relative mb-6">
+                    <div class="absolute inset-0 bg-indigo-200 rounded-full blur-2xl opacity-40 animate-pulse"></div>
+                    <i class="fa-solid fa-person-shelter text-7xl text-indigo-500 animate-float"></i>
+                </div>
+                <h2 class="text-3xl md:text-4xl font-black mb-6 text-slate-900 leading-tight">你已被困在「演算法回聲室」中！</h2>
+                <p class="text-slate-700 max-w-3xl text-xl md:text-2xl leading-relaxed mb-8">
+                    演算法分析了你的喜好，為你量身打造了一個看似完美、實則充滿偏見與資訊繭房的「同溫層氣泡」。<br>
+                    大門被鎖上了四道密碼：<span class="text-indigo-600 font-extrabold">O</span> - <span class="text-pink-600 font-extrabold">P</span> - <span class="text-teal-600 font-extrabold">E</span> - <span class="text-emerald-600 font-extrabold">N</span>。<br>
+                    你必須主動出擊，識破演算法的四大陷阱，才能打破同溫層，逃出生天！
+                </p>
+                
+                <div class="bg-indigo-50/70 border-2 border-indigo-100 rounded-2xl p-6 max-w-2xl text-left text-lg mb-8 text-indigo-900">
+                    <h4 class="font-extrabold text-indigo-700 text-xl mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-compass"></i> OPEN 逃生策略指引：
+                    </h4>
+                    <div class="space-y-2 font-medium">
+                        <p><strong>O (Observation)</strong>：觀察重複推薦中的「共同關鍵字」。</p>
+                        <p><strong>P (Prudence)</strong>：冷緊辨識並清除「情緒煽動」的標題。</p>
+                        <p><strong>E (Exploration)</strong>：收集拼湊「多元立場」的拼圖。</p>
+                        <p><strong>N (Negotiation)</strong>：重塑自我觀點，提交最終解鎖宣言。</p>
+                    </div>
+                </div>
+
+                <button onclick="startGame()" class="px-10 py-5 bg-gradient-to-r from-indigo-600 to-pink-500 hover:from-indigo-500 hover:to-pink-400 text-white font-black text-xl md:text-2xl rounded-2xl shadow-lg shadow-indigo-100 transform hover:scale-[1.02] active:scale-[0.98] transition-all duration-150">
+                    主動探索 • 開始大逃殺 <i class="fa-solid fa-arrow-right ml-2"></i>
+                </button>
+            </div>
+
+            <!-- 關卡1 (O): 演算法洗腦推薦 -->
+            <div id="screen-level1" class="hidden flex-col flex-1">
+                <div class="mb-6">
+                    <span class="bg-indigo-100 text-indigo-800 text-sm px-4 py-1.5 rounded-full border border-indigo-200 font-bold">第一關 (O) - 演算法洗腦推薦</span>
+                    <h3 class="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">尋找重複堆疊的「共同關鍵字」</h3>
+                    <p class="text-lg md:text-xl text-slate-600 mt-2">
+                        演算法正用極端重複、製造集體恐慌的內容填滿你的塗鴉牆。請閱讀下方10則洗腦推薦，點擊並找出所有文章標題中共同暗藏的「陰謀關鍵字」！
+                    </p>
+                </div>
+
+                <!-- 模擬手機社群推薦流 - 加大字體及卡片間距 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-h-[350px] overflow-y-auto p-3 bg-slate-50 rounded-2xl border border-slate-200 mb-6">
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-400 transition-all shadow-sm">
+                        <span class="text-sm text-indigo-600 font-bold block"><i class="fa-solid fa-fire mr-1"></i>熱門推薦 1</span>
+                        <p class="text-lg text-slate-800 mt-2 font-medium">最新快報：<strong class="text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">AI搶工作</strong>浪潮來襲，明年這10個職業將會全面失業消失！</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-400 transition-all shadow-sm">
+                        <span class="text-sm text-indigo-600 font-bold block"><i class="fa-solid fa-fire mr-1"></i>熱門推薦 2</span>
+                        <p class="text-lg text-slate-800 mt-2 font-medium">驚爆內幕！別再學編程了，因為未來幾個月內<strong class="text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">AI搶工作</strong>的事實已無法逆轉！</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-400 transition-all shadow-sm">
+                        <span class="text-sm text-indigo-600 font-bold block"><i class="fa-solid fa-fire mr-1"></i>熱門推薦 3</span>
+                        <p class="text-lg text-slate-800 mt-2 font-medium">專家淚灑現場：大學生剛畢業就失業！親眼目睹<strong class="text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">AI搶工作</strong>如何擊垮青年夢想。</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-400 transition-all shadow-sm">
+                        <span class="text-sm text-indigo-600 font-bold block"><i class="fa-solid fa-fire mr-1"></i>熱門推薦 4</span>
+                        <p class="text-lg text-slate-800 mt-2 font-medium">不可不知：矽谷大佬紛紛裁員，因為高階主管也成了<strong class="text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">AI搶工作</strong>名單上的第一批受害者。</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-400 transition-all shadow-sm">
+                        <span class="text-sm text-indigo-600 font-bold block"><i class="fa-solid fa-fire mr-1"></i>熱門推薦 5</span>
+                        <p class="text-lg text-slate-800 mt-2 font-medium">警訊！家庭生計崩潰！探討自動化背後，<strong class="text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">AI搶工作</strong>引發的全球中年失業海嘯。</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 hover:border-indigo-400 transition-all shadow-sm">
+                        <span class="text-sm text-indigo-600 font-bold block"><i class="fa-solid fa-fire mr-1"></i>熱門推薦 6</span>
+                        <p class="text-lg text-slate-800 mt-2 font-medium">街頭實地訪談：外送員、繪師全在哀號，<strong class="text-pink-600 bg-pink-50 px-1.5 py-0.5 rounded border border-pink-100">AI搶工作</strong>已不再是預言，而是血淋淋的現實！</p>
+                    </div>
+                </div>
+
+                <!-- 選擇/輸入共同關鍵字 -->
+                <div class="mt-auto bg-indigo-50 border border-indigo-100 rounded-2xl p-6 text-center">
+                    <p class="text-lg text-indigo-950 mb-4 font-bold">
+                        <i class="fa-solid fa-triangle-exclamation mr-1 text-amber-500 animate-pulse"></i>
+                        提示：這些極端恐慌標題，都在重複洗腦你同一個核心名詞，請點擊正確答案以切斷此推薦演算法：
+                    </p>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <button onclick="checkLevel1('人工智慧發展')" class="btn-l1 py-4 px-4 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xl font-bold text-slate-700 transition-all shadow-sm">
+                            [A] 人工智慧發展
+                        </button>
+                        <button onclick="checkLevel1('AI搶工作')" class="btn-l1 py-4 px-4 bg-indigo-100 hover:bg-indigo-200 border-2 border-indigo-400 rounded-xl text-xl font-black text-indigo-950 transition-all shadow-sm">
+                            [B] AI搶工作
+                        </button>
+                        <button onclick="checkLevel1('電腦硬體升級')" class="btn-l1 py-4 px-4 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xl font-bold text-slate-700 transition-all shadow-sm">
+                            [C] 電腦硬體升級
+                        </button>
+                        <button onclick="checkLevel1('大學科系排名')" class="btn-l1 py-4 px-4 bg-white hover:bg-slate-50 border border-slate-300 rounded-xl text-xl font-bold text-slate-700 transition-all shadow-sm">
+                            [D] 大學科系排名
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 關卡2 (P): 情緒煽動防護罩 -->
+            <div id="screen-level2" class="hidden flex-col flex-1">
+                <div class="mb-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <span class="bg-pink-100 text-pink-800 text-sm px-4 py-1.5 rounded-full border border-pink-200 font-bold">第二關 (P) - 情緒煽動防護罩</span>
+                        <h3 class="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">冷靜！擊碎煽動恐懼與憤怒的氣泡！</h3>
+                        <p class="text-lg text-slate-600 mt-1">
+                            倒數計時中，畫面上會浮現各類社群標題。請主動<b>點擊消除「引導憤怒或恐懼」</b>的煽動標題。<b>不要點擊「中立客觀報導」</b>。點錯或漏掉會導致理智氣泡縮小！
+                        </p>
+                    </div>
+                    
+                    <!-- 數值看板 -->
+                    <div class="flex items-center gap-6 bg-slate-50 px-6 py-3 rounded-2xl border border-slate-200 shadow-sm shrink-0">
+                        <div class="text-center">
+                            <span class="text-xs text-slate-500 block font-bold uppercase tracking-wider">倒數秒數</span>
+                            <span id="p-timer" class="text-2xl font-black text-pink-600">20</span>
+                        </div>
+                        <div class="h-8 w-[2px] bg-slate-300"></div>
+                        <div class="text-center">
+                            <span class="text-xs text-slate-500 block font-bold uppercase tracking-wider">生存氣泡半徑 (理智)</span>
+                            <span id="p-bubble" class="text-2xl font-black text-teal-600">100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 氣泡大逃殺互動區 - 淺色加強可視度 -->
+                <div id="p-game-container" class="relative flex-1 bg-slate-100/70 border-2 border-slate-200 rounded-2xl min-h-[350px] overflow-hidden shadow-inner">
+                    <!-- 生存氣泡視覺指示器 (放大) -->
+                    <div id="visual-bubble" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 rounded-full border-4 border-dashed border-teal-400 bg-teal-50/40 flex items-center justify-center pointer-events-none transition-all duration-300" style="width: 250px; height: 250px;">
+                        <span class="text-lg text-teal-800 font-bold tracking-wider">你的理性避難所</span>
+                    </div>
+
+                    <!-- 浮動卡片動態放置區 -->
+                    <div id="floating-cards-area" class="absolute inset-0"></div>
+                </div>
+
+                <!-- 第一階段開始按鈕與說明 -->
+                <div id="p-start-panel" class="absolute inset-0 bg-white/95 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center z-20">
+                    <i class="fa-solid fa-triangle-exclamation text-6xl text-pink-500 mb-4 animate-bounce"></i>
+                    <h4 class="text-2xl font-extrabold text-slate-900 mb-3">演算法情緒空襲即將開始！</h4>
+                    <p class="text-lg text-slate-700 max-w-xl mb-6 leading-relaxed">
+                        你必須在 20 秒內，快速點擊消除那些<b>「極度偏激、煽動憤怒或恐懼」</b>的紅框標題。<br>
+                        漏掉它們或是誤傷<b>「灰色客觀中立報導」</b>，都會造成生存氣泡萎縮！氣泡低於 20% 將通關失敗。
+                    </p>
+                    <button onclick="startLevel2Game()" class="px-8 py-4 bg-pink-600 hover:bg-pink-500 text-white font-bold text-xl rounded-xl transition-all shadow-md shadow-pink-200">
+                        我準備好了，啟動防禦！
+                    </button>
+                </div>
+            </div>
+
+            <!-- 關卡3 (E): 多元探索鑰匙 -->
+            <div id="screen-level3" class="hidden flex-col flex-1">
+                <div class="mb-4">
+                    <span class="bg-teal-100 text-teal-800 text-sm px-4 py-1.5 rounded-full border border-teal-200 font-bold">第三關 (E) - 多元探索鑰匙</span>
+                    <h3 class="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">拼湊真相！搜尋不同立場的報導</h3>
+                    <p class="text-lg text-slate-600 mt-1">
+                        單一媒體報導容易產生偏頗。請從下方 9 張散落的報導卡片中，篩選出<b>針對同一個事件（「綠能建設案」）</b>但來自<b>三種不同立場報導</b>的標題。湊齊這三張拼圖才能獲得「探索鑰匙」！
+                    </p>
+                </div>
+
+                <!-- 事件選擇進度 - 拓寬高度以適應 large font -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div id="e-slot-1" class="border-2 border-dashed border-teal-300 bg-teal-50/50 rounded-xl p-4 text-center transition-all min-h-[100px] flex flex-col justify-center">
+                        <span class="text-sm text-teal-800 block font-bold">【立場 A：開發派】</span>
+                        <p id="e-slot-text-1" class="text-lg text-slate-500 mt-2 font-medium">尚未選擇 (等待卡片放入)</p>
+                    </div>
+                    <div id="e-slot-2" class="border-2 border-dashed border-pink-300 bg-pink-50/50 rounded-xl p-4 text-center transition-all min-h-[100px] flex flex-col justify-center">
+                        <span class="text-sm text-pink-800 block font-bold">【立場 B：環保派】</span>
+                        <p id="e-slot-text-2" class="text-lg text-slate-500 mt-2 font-medium">尚未選擇 (等待卡片放入)</p>
+                    </div>
+                    <div id="e-slot-3" class="border-2 border-dashed border-indigo-300 bg-indigo-50/50 rounded-xl p-4 text-center transition-all min-h-[100px] flex flex-col justify-center">
+                        <span class="text-sm text-indigo-800 block font-bold">【立場 C：中立客觀】</span>
+                        <p id="e-slot-text-3" class="text-lg text-slate-500 mt-2 font-medium">尚未選擇 (等待卡片放入)</p>
+                    </div>
+                </div>
+
+                <!-- 卡片堆 - 確保高度與文字大小足夠 -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 overflow-y-auto max-h-[300px] p-2 bg-slate-50 rounded-2xl border border-slate-200" id="e-cards-container">
+                    <!-- 9 張卡片將通過 JS 動態渲染 -->
+                </div>
+
+                <div class="mt-4 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-100 p-4 rounded-xl border border-slate-200">
+                    <span class="text-lg text-slate-700 font-medium">
+                        <i class="fa-solid fa-lightbulb mr-1 text-amber-500 animate-pulse"></i> 提示：仔細分辨哪些標題談論的是「綠能發電廠動工」，並含有積極支持、強烈質疑以及中性呈現三種色彩。
+                    </span>
+                    <button onclick="checkLevel3()" class="px-8 py-3 bg-gradient-to-r from-teal-600 to-indigo-600 hover:from-teal-500 hover:to-indigo-500 text-white text-lg font-bold rounded-xl transition-all shadow-md shadow-slate-300 shrink-0">
+                        提交並合成探索鑰匙
+                    </button>
+                </div>
+            </div>
+
+            <!-- 關卡4 (N): 逃生密碼宣告 -->
+            <div id="screen-level4" class="hidden flex-col flex-1">
+                <div class="mb-4">
+                    <span class="bg-emerald-100 text-emerald-800 text-sm px-4 py-1.5 rounded-full border border-emerald-200 font-bold">最終關 (N) - 逃生密碼宣告</span>
+                    <h3 class="text-2xl md:text-3xl font-extrabold text-slate-900 mt-3">破繭而出！寫下你的「反思宣言」</h3>
+                    <p class="text-lg text-slate-600 mt-1">
+                        恭喜你集齊了 O, P, E 三項解鎖進度。最後一重防線需要你的「思辨自覺」。請填入原本與探索後的真實體認，重掌你的資訊主權！
+                    </p>
+                </div>
+
+                <!-- 互動式填空組句區 - 調整為大字體、高對比淺色設計 -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 md:p-8 mb-4 space-y-6">
+                    
+                    <!-- 第一部分 -->
+                    <div class="flex flex-col gap-2">
+                        <label class="text-lg text-slate-800 font-extrabold flex items-center gap-2">
+                            <i class="fa-solid fa-eye-slash text-pink-500"></i> 1. 我原本只被動看到：
+                        </label>
+                        <select id="n-select-before" class="bg-white border-2 border-slate-300 text-xl text-slate-900 p-4 rounded-xl outline-none focus:border-indigo-500 transition-colors cursor-pointer font-medium shadow-sm">
+                            <option value="">-- 請點擊選擇原本在同溫層的體認 --</option>
+                            <option value="系統塞給我、能引發集體焦慮與極端恐慌的單一聲音">系統塞給我、能引發集體焦慮與極端恐慌的單一聲音</option>
+                            <option value="舒適愉快但毫無挑戰性的完美同溫層幻覺">舒適愉快但毫無挑戰性的完美同溫層幻覺</option>
+                            <option value="充斥著大量聳動、點閱率極高但內容空洞的煽動標題">充斥著大量聳動、點閱率極高但內容空洞的煽動標題</option>
+                        </select>
+                    </div>
+
+                    <!-- 第二部分 -->
+                    <div class="flex flex-col gap-2">
+                        <label class="text-lg text-slate-800 font-extrabold flex items-center gap-2">
+                            <i class="fa-solid fa-magnifying-glass text-teal-600"></i> 2. 但當我主動探索後，我發現真實世界其實是：
+                        </label>
+                        <select id="n-select-after" class="bg-white border-2 border-slate-300 text-xl text-slate-900 p-4 rounded-xl outline-none focus:border-teal-500 transition-colors cursor-pointer font-medium shadow-sm">
+                            <option value="">-- 請點擊選擇探索事實後的收穫 --</option>
+                            <option value="極為複雜，需要透過比對多元立場與客觀查證，才能拼湊出真相拼圖">極為複雜，需要透過比對多元立場與客觀查證，才能拼湊出真相拼圖</option>
+                            <option value="充滿不同的聲音，我們必須冷靜辨識情緒性標題，不盲目被操弄">充滿不同的聲音，我們必須冷靜辨識情緒性標題，不盲目被操弄</option>
+                            <option value="不能只依賴單一管道的推薦流，主動搜尋才能重掌資訊掌握權">不能只依賴單一管道的推薦流，主動搜尋才能重掌資訊掌握權</option>
+                        </select>
+                    </div>
+
+                    <!-- 第三部分: 自主輸入 -->
+                    <div class="flex flex-col gap-2">
+                        <label class="text-lg text-slate-800 font-extrabold flex justify-between items-center">
+                            <span class="flex items-center gap-2"><i class="fa-solid fa-pen-fancy text-indigo-600"></i> 3. 寫下你未來將採取什麼「實踐行動」來打破同溫層？</span>
+                            <span class="text-sm text-slate-500 font-bold">至少輸入 10 個字</span>
+                        </label>
+                        <textarea id="n-text-action" rows="2" placeholder="例如：我會主動閱讀立場相反的報導，並且在轉發聳動文章之前先上網進行事實查核..." class="bg-white border-2 border-slate-300 text-xl text-slate-900 p-4 rounded-xl outline-none focus:border-indigo-500 transition-colors resize-none shadow-sm font-medium"></textarea>
+                    </div>
+
+                </div>
+
+                <div class="mt-auto">
+                    <button onclick="submitFinalDeclaration()" class="w-full py-5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black rounded-2xl text-xl shadow-lg shadow-teal-100 transform hover:scale-[1.01] transition-all">
+                        <i class="fa-solid fa-door-open mr-2"></i> 發射最終逃脫密碼，打破同溫層之門！
+                    </button>
+                </div>
+            </div>
+
+            <!-- 逃生成功 -->
+            <div id="screen-success" class="hidden flex-col items-center justify-center text-center my-auto py-8">
+                <div class="relative mb-6">
+                    <div class="absolute inset-0 bg-emerald-100 rounded-full blur-3xl opacity-60 animate-pulse"></div>
+                    <div class="w-28 h-28 rounded-full bg-emerald-50 border-4 border-emerald-500 flex items-center justify-center mx-auto animate-bounce shadow-md">
+                        <i class="fa-solid fa-trophy text-6xl text-emerald-600"></i>
+                    </div>
+                </div>
+
+                <h2 class="text-3xl md:text-4xl font-black text-emerald-600 tracking-wider mb-2">恭喜成功打破同溫層之門！</h2>
+                <p class="text-sm text-slate-500 tracking-widest font-extrabold uppercase mb-6">Media Literacy Certification • Level Clear</p>
+                
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 md:p-8 max-w-2xl text-left space-y-6 mb-8 shadow-sm">
+                    <h4 class="text-xl font-black text-teal-700 flex items-center gap-2 border-b border-slate-200 pb-3">
+                        <i class="fa-solid fa-award"></i> 你的媒體識讀評鑑成績單：
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-lg">
+                        <div class="bg-white p-3 rounded-xl border border-slate-100">
+                            <span class="text-slate-500 block font-bold">【O】資訊觀察力</span>
+                            <span class="text-slate-900 font-extrabold">卓越 (一眼看破 AI推薦洗腦)</span>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-100">
+                            <span class="text-slate-500 block font-bold">【P】情緒豁免度</span>
+                            <span class="text-slate-900 font-extrabold">高超 (精準過濾情緒煽動標題)</span>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-100">
+                            <span class="text-slate-500 block font-bold">【E】觀點包容性</span>
+                            <span class="text-slate-900 font-extrabold">全面 (順利拼湊綠能爭議多元視角)</span>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-100">
+                            <span class="text-slate-500 block font-bold">【N】思辨自主權</span>
+                            <span class="text-slate-900 font-extrabold">覺醒 (已建立健康的個人思辨能力)</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-200">
+                        <span class="text-md text-slate-500 block font-bold mb-2">你的思辨逃脫宣言：</span>
+                        <p id="summary-declaration" class="text-xl text-indigo-900 font-semibold italic bg-indigo-50/50 p-4 rounded-xl border border-indigo-100 leading-relaxed">
+                            -- 宣言生成中 --
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 姓名輸入卡片 -->
+                <div class="bg-white border-2 border-indigo-100 p-6 md:p-8 rounded-2xl max-w-2xl w-full mb-8 shadow-md">
+                    <label class="block text-xl text-slate-800 font-extrabold mb-3">🎓 製作專屬結業榮譽證書：</label>
+                    <p class="text-md text-slate-500 mb-4 font-semibold">請輸入您的真實姓名或暱稱，系統將蓋上鋼印並產生高畫質證書圖片</p>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input id="input-cert-name" type="text" placeholder="例如：林大明 / Class 101 No.5" class="flex-1 bg-slate-50 border-2 border-slate-300 text-xl text-center p-4 rounded-xl outline-none focus:border-indigo-500 transition-colors font-bold text-slate-900" />
+                        <button onclick="generateCertificate()" class="py-4 px-8 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-lg rounded-xl shadow-md transition-all flex items-center justify-center gap-2 shrink-0">
+                            <i class="fa-solid fa-stamp"></i> 蓋印並產生證書
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 證書預覽及 HTML 截圖源區域 -->
+                <div id="certificate-section" class="hidden flex-col items-center w-full mb-8">
+                    <!-- 被截圖的 DOM 元件 (精美古典證書) -->
+                    <div id="certificate-card" class="bg-[#fdfbf7] border-[12px] border-[#d4af37] p-8 md:p-14 rounded-xl max-w-3xl w-full text-center relative shadow-xl overflow-hidden" style="font-family: 'Noto Sans TC', sans-serif;">
+                        <!-- 四角金屬雙邊飾條 -->
+                        <div class="absolute inset-4 border-2 border-[#d4af37]/35 pointer-events-none"></div>
+                        <div class="absolute top-6 left-6 w-8 h-8 border-t-4 border-l-4 border-[#d4af37]/80"></div>
+                        <div class="absolute top-6 right-6 w-8 h-8 border-t-4 border-r-4 border-[#d4af37]/80"></div>
+                        <div class="absolute bottom-6 left-6 w-8 h-8 border-b-4 border-l-4 border-[#d4af37]/80"></div>
+                        <div class="absolute bottom-6 right-6 w-8 h-8 border-b-4 border-r-4 border-[#d4af37]/80"></div>
+                        
+                        <!-- 證書頭部 -->
+                        <div class="flex justify-center mb-5">
+                            <div class="bg-gradient-to-tr from-[#d4af37] to-[#f3e5ab] p-4 rounded-full shadow-inner border border-amber-300">
+                                <i class="fa-solid fa-graduation-cap text-5xl text-amber-950"></i>
+                            </div>
+                        </div>
+                        
+                        <h1 class="text-3xl md:text-4xl font-black tracking-widest text-amber-950 mb-1">媒體識讀結業證書</h1>
+                        <p class="text-xs text-slate-500 tracking-widest uppercase font-bold mb-8">Media Literacy Competency Certificate</p>
+                        
+                        <p class="text-xl text-slate-600 mb-2 font-semibold">茲證明挑戰者</p>
+                        <h2 id="cert-name" class="text-3xl md:text-4xl font-black text-indigo-950 border-b-2 border-slate-300 pb-2 inline-block px-12 mb-6">學員姓名</h2>
+                        
+                        <p class="text-xl text-slate-700 leading-relaxed max-w-xl mx-auto mb-8 font-medium">
+                            在《氣泡大逃殺：打破同溫層之門》思辨遊戲中，展現極高之思辨與反省能力。順利運用 <span class="text-indigo-600 font-extrabold">OPEN</span> 逃生策略破除演算法洗腦陷阱，並成功重組多元觀點、捍衛健康資訊主權，特頒此證。
+                        </p>
+                        
+                        <!-- OPEN 四力徽章評等 -->
+                        <div class="grid grid-cols-4 gap-2 border-t border-b border-slate-200 py-5 my-6 text-sm">
+                            <div class="border-r border-slate-200">
+                                <span class="text-slate-500 block font-bold mb-1">O. 資訊觀察力</span>
+                                <span class="text-indigo-700 font-black text-lg">卓越 [Pass]</span>
+                            </div>
+                            <div class="border-r border-slate-200">
+                                <span class="text-slate-500 block font-bold mb-1">P. 情緒豁免度</span>
+                                <span class="text-pink-700 font-black text-lg">高超 [Pass]</span>
+                            </div>
+                            <div class="border-r border-slate-200">
+                                <span class="text-slate-500 block font-bold mb-1">E. 觀點包容性</span>
+                                <span class="text-teal-700 font-black text-lg">全面 [Pass]</span>
+                            </div>
+                            <div>
+                                <span class="text-slate-500 block font-bold mb-1">N. 思辨自主權</span>
+                                <span class="text-emerald-700 font-black text-lg">覺醒 [Pass]</span>
+                            </div>
+                        </div>
+                        
+                        <!-- 證書底部官方認證 -->
+                        <div class="flex flex-col sm:flex-row justify-between items-center mt-10 gap-6 px-4">
+                            <div class="text-left">
+                                <p class="text-xs text-slate-400">認證機構 (Issuer)：</p>
+                                <p class="text-lg font-black text-slate-800">同溫層大逃殺解鎖委員會</p>
+                            </div>
+                            
+                            <!-- 紅色古典鋼印 -->
+                            <div class="relative w-28 h-28 flex items-center justify-center shrink-0">
+                                <div class="absolute inset-0 border-[3px] border-dashed border-red-500 rounded-full opacity-80 animate-spin-slow"></div>
+                                <div class="absolute inset-2 border-[2px] border-red-500 rounded-full flex flex-col items-center justify-center rotate-12">
+                                    <span class="text-[11px] text-red-500 font-black tracking-widest">媒體識讀</span>
+                                    <span class="text-[11px] text-red-500 font-black tracking-widest mt-0.5">檢定合格印</span>
+                                </div>
+                            </div>
+                            
+                            <div class="text-right">
+                                <p class="text-xs text-slate-400">頒發日期 (Date)：</p>
+                                <p id="cert-date" class="text-lg font-bold text-slate-800">2026/06/07</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 下載與保存引導 -->
+                    <div id="download-box" class="hidden mt-8 flex-col items-center w-full max-w-3xl animate-fade-in">
+                        <h4 class="text-2xl font-black text-teal-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-circle-check text-emerald-500"></i> 證書圖片已成功生成！
+                        </h4>
+                        
+                        <div class="bg-emerald-50 border-2 border-emerald-100 rounded-2xl p-6 text-center mb-6 w-full max-w-2xl">
+                            <p class="text-lg text-emerald-950 font-bold leading-relaxed">
+                                💡 照片下載與儲存指南：<br>
+                                • <span class="text-indigo-600">電腦端</span>：請點選下方按鈕直接下載 PNG 檔案，或對下方圖片按右鍵另存照片。<br>
+                                • <span class="text-pink-600">手機、平版平板端</span>：請直接<b>「長按下方證書圖片」</b>，並選擇「加入照片」或「儲存圖片」即可！
+                            </p>
+                        </div>
+
+                        <!-- 真正輸出的圖片，提供長按保存 -->
+                        <img id="cert-image-output" class="border-4 border-slate-300 rounded-xl shadow-2xl w-full max-w-2xl h-auto mb-6 transition-all" alt="榮譽結業證書圖片" />
+                        
+                        <button id="download-btn-actual" onclick="downloadGeneratedImage()" class="px-10 py-5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xl rounded-2xl shadow-lg flex items-center gap-3 transition-all hover:scale-[1.01] active:scale-[0.99]">
+                            <i class="fa-solid fa-file-arrow-down text-2xl"></i> 下載儲存證書照片檔案 (PNG)
+                        </button>
+                    </div>
+                </div>
+
+                <button onclick="resetGame()" class="px-8 py-4 bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-700 font-bold text-lg rounded-xl transition-all shadow-sm">
+                    <i class="fa-solid fa-rotate-left mr-2"></i> 再玩一次，重新挑戰
+                </button>
+            </div>
+
+            <!-- 逃生失敗 -->
+            <div id="screen-fail" class="hidden flex-col items-center justify-center text-center my-auto py-8">
+                <div class="w-24 h-24 rounded-full bg-red-50 border-4 border-red-500 flex items-center justify-center mx-auto mb-6 shadow-md">
+                    <i class="fa-solid fa-circle-exclamation text-5xl text-red-500 animate-pulse"></i>
+                </div>
+                <h2 class="text-3xl font-black text-red-600 mb-4">你已被演算法徹底洗腦！</h2>
+                <p class="text-xl text-slate-600 max-w-xl mx-auto mb-8 leading-relaxed">
+                    你的生存氣泡已完全乾癟。在無孔不入的情緒煽動文章面前，你喪失了理性，被演算法永遠禁錮在幽暗的同溫層中。
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <button onclick="startGame()" class="px-8 py-4 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg rounded-xl transition-all shadow-md shadow-indigo-200">
+                        重回戰場打破氣泡
+                    </button>
+                    <button onclick="resetGame()" class="px-8 py-4 bg-white hover:bg-slate-50 border border-slate-300 text-slate-600 font-bold text-lg rounded-xl transition-all shadow-sm">
+                        返回首頁
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- 底部資訊與操作指引 -->
+    <footer class="relative z-10 w-full text-center py-6 border-t border-slate-200 text-sm text-slate-500 bg-white">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-3">
+            <p class="font-medium">© 2026 氣泡大逃殺：打破同溫層之門 | 全方位媒體識讀探究遊戲</p>
+            <p class="flex items-center gap-3 font-semibold">
+                <span><i class="fa-solid fa-code text-indigo-600"></i> 一體化互動設計</span>
+                <span>•</span>
+                <span>主動探索取代被動接收</span>
+            </p>
+        </div>
+    </footer>
+
+    <script>
+        // 遊戲運行狀態管理
+        const GameState = {
+            currentLevel: 'intro', // intro, O, P, E, N, success, fail
+            level1Answered: false,
+            level2Active: false,
+            pTimer: 20,
+            pBubbleSize: 100,
+            pInterval: null,
+            pSpawnInterval: null,
+            eSelectedCards: [null, null, null], // 三個立場插槽
+            declarationBefore: '',
+            declarationAfter: '',
+            declarationAction: ''
+        };
+
+        // 關卡三 9張卡片池 (文字大小加大調整，版型優化)
+        const level3Cards = [
+            // 目標事件：綠能電廠動工 (1: 立場A, 2: 立場B, 3: 立場C)
+            { id: 1, target: true, type: 1, text: "【日升時報】世紀救星！綠能電廠全速動工，徹底點亮全民環保又富裕的黃金未來！" },
+            { id: 2, target: true, type: 2, text: "【綠林守護】生態浩劫！綠能巨獸強行入侵，珍貴野生動物棲息地慘遭毀於一旦！" },
+            { id: 3, target: true, type: 3, text: "【客觀紀實】新型綠能電廠今日舉行動土儀式，官方承諾將與在地環保團體針對候鳥補償方案持續協商。" },
+            
+            // 干擾事件一: 城市老屋拆除
+            { id: 4, target: false, type: 1, text: "【都市之光】告別髒亂舊時代！老屋危樓光榮拆除，繁華現代新都心即將引領潮流！" },
+            { id: 5, target: false, type: 2, text: "【文史悲歌】歷史記憶淪為一地瓦礫！無良推土機強勢拆解百年老屋，居民欲哭無淚。" },
+            { id: 6, target: false, type: 3, text: "【城市觀察】市中心老舊住宅今日進行安全拆遷計畫，市府表示有安置多數拆遷戶並設有古蹟保留區。" },
+            
+            // 干擾事件二: AI導入中小學校園
+            { id: 7, target: false, type: 1, text: "【智慧高科技】領航未來！AI智慧導師全面進駐教室，讓孩子起跑點超車全球！" },
+            { id: 8, target: false, type: 2, text: "【人類失智潮】親手毀掉下一代？AI全面入侵中小學課堂，孩子將喪失最根本的思考力！" },
+            { id: 9, target: false, type: 3, text: "【教育新報】教育部本季推廣AI智慧輔助教學系統，各校對軟硬體適應性與學生隱私權評估不一。" }
+        ];
+
+        // 關卡二的情緒與中立標題 (文字加大，按鈕大小配合 20px)
+        const pTitles = [
+            // 情緒煽動標題 (需要消滅)
+            { text: "🤬 氣炸了！官方居然做出這種喪盡天良的無恥政策！", emotional: true },
+            { text: "😱 恐怖災難！再不點進來，你明天可能就失業！", emotional: true },
+            { text: "😡 全網憤怒！專家證實：大家都被這騙局蒙在鼓裡！", emotional: true },
+            { text: "🔥 簡直可恥！網友群起攻之，難道不用下台？", emotional: true },
+            { text: "🚨 震驚！不可告人的駭人真相，不轉發就是幫兇！", emotional: true },
+            { text: "💀 太可怕了！科學家終於揭發日常食品的劇毒陷阱！", emotional: true },
+            
+            // 中立客觀報導 (不可觸碰)
+            { text: "📊 統計局最新就業數據公佈，就業市場微幅回溫", emotional: false },
+            { text: "📌 相關單位將於本週五召開公聽會聽取民眾建議", emotional: false },
+            { text: "🔍 專家建議：多元學習跨領域知識可提高競爭力", emotional: false },
+            { text: "💡 氣象署發佈明日降雨機率，出門建議攜帶雨具", emotional: false }
+        ];
+
+        // 啟動提示通知 (改為大字體、淺色背景)
+        function showMsg(title, content, type = 'warning') {
+            const msgBox = document.getElementById('msg-box');
+            const msgTitle = document.getElementById('msg-title');
+            const msgContent = document.getElementById('msg-content');
+            const msgIcon = document.getElementById('msg-icon');
+            
+            msgTitle.innerText = title;
+            msgContent.innerText = content;
+            msgBox.classList.remove('hidden');
+
+            if (type === 'success') {
+                msgIcon.className = "fa-solid fa-circle-check text-emerald-500 text-3xl animate-pulse";
+                msgBox.style.borderColor = "#10b981";
+            } else if (type === 'danger') {
+                msgIcon.className = "fa-solid fa-circle-exclamation text-red-500 text-3xl animate-pulse";
+                msgBox.style.borderColor = "#ef4444";
+            } else {
+                msgIcon.className = "fa-solid fa-triangle-exclamation text-amber-500 text-3xl animate-pulse";
+                msgBox.style.borderColor = "#6366f1";
+            }
+        }
+
+        function closeMsgBox() {
+            SoundEffects.playClick();
+            document.getElementById('msg-box').classList.add('hidden');
+        }
+
+        function showScreen(screenId) {
+            const screens = ['screen-intro', 'screen-level1', 'screen-level2', 'screen-level3', 'screen-level4', 'screen-success', 'screen-fail'];
+            screens.forEach(id => {
+                const element = document.getElementById(id);
+                if (id === screenId) {
+                    element.classList.remove('hidden');
+                    element.classList.add('flex');
+                } else {
+                    element.classList.add('hidden');
+                    element.classList.remove('flex');
+                }
+            });
+            GameState.currentLevel = screenId;
+        }
+
+        // 開始第一關
+        function startGame() {
+            SoundEffects.playSuccess();
+            showScreen('screen-level1');
+            updateLocksUI();
+        }
+
+        // 重置回到首頁
+        function resetGame() {
+            SoundEffects.playClick();
+            GameState.level1Answered = false;
+            GameState.level2Active = false;
+            GameState.pTimer = 20;
+            GameState.pBubbleSize = 100;
+            GameState.eSelectedCards = [null, null, null];
+            
+            // 清空選擇框與輸入
+            document.getElementById('n-select-before').value = '';
+            document.getElementById('n-select-after').value = '';
+            document.getElementById('n-text-action').value = '';
+            document.getElementById('input-cert-name').value = '';
+
+            // 隱藏並清空證書區塊
+            const certSection = document.getElementById('certificate-section');
+            certSection.classList.add('hidden');
+            certSection.classList.remove('flex');
+            document.getElementById('cert-image-output').removeAttribute('src');
+            document.getElementById('download-box').classList.add('hidden');
+            document.getElementById('download-box').classList.remove('flex');
+
+            // 重設 UI
+            const locks = ['O', 'P', 'E', 'N'];
+            locks.forEach(l => {
+                const indicator = document.getElementById(`lock-indicator-${l}`);
+                indicator.firstElementChild.className = "w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-slate-100 text-slate-400 font-black border border-slate-300 transition-all duration-300";
+            });
+            document.getElementById('line-O').className = "h-[2px] w-5 bg-slate-300";
+            document.getElementById('line-P').className = "h-[2px] w-5 bg-slate-300";
+            document.getElementById('line-E').className = "h-[2px] w-5 bg-slate-300";
+
+            showScreen('screen-intro');
+        }
+
+        // 更新鎖頭指示器 UI
+        function updateLocksUI() {
+            const progress = {
+                'O': GameState.level1Answered,
+                'P': GameState.currentLevel === 'screen-level3' || GameState.currentLevel === 'screen-level4' || GameState.currentLevel === 'screen-success',
+                'E': GameState.currentLevel === 'screen-level4' || GameState.currentLevel === 'screen-success',
+                'N': GameState.currentLevel === 'screen-success'
+            };
+
+            if (progress.O) {
+                const O_ind = document.getElementById('lock-indicator-O').firstElementChild;
+                O_ind.className = "w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-indigo-50 text-indigo-700 font-black border-2 border-indigo-400 shadow-[0_0_15px_rgba(99,102,241,0.2)]";
+                document.getElementById('line-O').className = "h-[2px] w-5 bg-indigo-500";
+            }
+            if (progress.P) {
+                const P_ind = document.getElementById('lock-indicator-P').firstElementChild;
+                P_ind.className = "w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-pink-50 text-pink-700 font-black border-2 border-pink-400 shadow-[0_0_15px_rgba(236,72,153,0.2)]";
+                document.getElementById('line-P').className = "h-[2px] w-5 bg-pink-500";
+            }
+            if (progress.E) {
+                const E_ind = document.getElementById('lock-indicator-E').firstElementChild;
+                E_ind.className = "w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-teal-50 text-teal-700 font-black border-2 border-teal-400 shadow-[0_0_15px_rgba(13,148,136,0.2)]";
+                document.getElementById('line-E').className = "h-[2px] w-5 bg-teal-500";
+            }
+            if (progress.N) {
+                const N_ind = document.getElementById('lock-indicator-N').firstElementChild;
+                N_ind.className = "w-11 h-11 text-xl rounded-xl flex items-center justify-center bg-emerald-50 text-emerald-700 font-black border-2 border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.2)]";
+            }
+        }
+
+        function checkLevel1(answer) {
+            if (answer === 'AI搶工作') {
+                SoundEffects.playSuccess();
+                GameState.level1Answered = true;
+                updateLocksUI();
+                showMsg("突破！", "你成功辨識出了洗腦關鍵字【AI搶工作】！系統重複推薦機制已被你切斷。準備迎戰下一關！", "success");
+                setTimeout(() => {
+                    closeMsgBox();
+                    initLevel2Screen();
+                }, 1800);
+            } else {
+                SoundEffects.playWrong();
+                showMsg("辨識失敗", "回答錯誤！這不是文章中被極端重複使用的主要陰謀詞彙，請再次觀察文章標題的共同字眼。", "danger");
+            }
+        }
+
+        function initLevel2Screen() {
+            showScreen('screen-level2');
+            document.getElementById('p-start-panel').classList.remove('hidden');
+            GameState.pTimer = 20;
+            GameState.pBubbleSize = 100;
+            document.getElementById('p-timer').innerText = GameState.pTimer;
+            document.getElementById('p-bubble').innerText = "100%";
+            document.getElementById('visual-bubble').style.width = "250px";
+            document.getElementById('visual-bubble').style.height = "250px";
+            document.getElementById('floating-cards-area').innerHTML = '';
+        }
+
+        function startLevel2Game() {
+            SoundEffects.playClick();
+            document.getElementById('p-start-panel').classList.add('hidden');
+            GameState.level2Active = true;
+
+            // 啟動倒數計時器
+            GameState.pInterval = setInterval(() => {
+                GameState.pTimer--;
+                document.getElementById('p-timer').innerText = GameState.pTimer;
+
+                if (GameState.pTimer <= 0) {
+                    endLevel2Game(true);
+                }
+            }, 1000);
+
+            // 啟動氣泡生成器
+            spawnFloatingCard(); // 立即生成第一個
+            GameState.pSpawnInterval = setInterval(() => {
+                if (GameState.level2Active) {
+                    spawnFloatingCard();
+                }
+            }, 1200);
+        }
+
+        // 動態生成漂浮的情緒卡片 (寬度增加、字體 20px 適合閱讀)
+        function spawnFloatingCard() {
+            const container = document.getElementById('floating-cards-area');
+            const data = pTitles[Math.floor(Math.random() * pTitles.length)];
+            
+            const card = document.createElement('div');
+            // 隨機定位與漂移樣式
+            const left = Math.floor(Math.random() * 55) + 5; // 限制寬度防破版
+            const top = Math.floor(Math.random() * 50) + 15; 
+            
+            card.className = "absolute p-4 rounded-2xl text-xl font-bold max-w-[320px] shadow-lg transition-all duration-300 cursor-pointer select-none hover:scale-105 z-10";
+            card.style.left = `${left}%`;
+            card.style.top = `${top}%`;
+            card.innerText = data.text;
+
+            // 根據是否是情緒卡賦予不同樣式 (情緒亮粉、中立淡灰)
+            if (data.emotional) {
+                card.className += " bg-pink-100 border-2 border-pink-400 text-pink-900 hover:bg-pink-200 shadow-pink-100";
+            } else {
+                card.className += " bg-slate-100 border-2 border-slate-300 text-slate-700 hover:bg-slate-200 shadow-slate-100";
+            }
+
+            // 點擊事件
+            card.onclick = (e) => {
+                e.stopPropagation();
+                if (!GameState.level2Active) return;
+
+                if (data.emotional) {
+                    // 點擊消除情緒煽動卡 - 正確！
+                    SoundEffects.playLaser();
+                    card.classList.add('scale-0');
+                    setTimeout(() => card.remove(), 200);
+                } else {
+                    // 點選中立卡 - 扣分！
+                    SoundEffects.playWrong();
+                    shrinkSurvivalBubble(15);
+                    card.style.borderColor = "#ef4444";
+                    card.style.backgroundColor = "#fee2e2";
+                    card.innerText = "❌ 點錯了！這是客觀報導！";
+                    setTimeout(() => card.remove(), 800);
+                }
+            };
+
+            container.appendChild(card);
+
+            // 若在 3.5 秒內未點擊情緒性卡，扣分消退
+            setTimeout(() => {
+                if (card.parentNode) {
+                    if (data.emotional && GameState.level2Active) {
+                        // 漏掉了情緒卡 - 扣理智！
+                        shrinkSurvivalBubble(20);
+                    }
+                    card.remove();
+                }
+            }, 3500);
+        }
+
+        // 氣泡縮減邏輯
+        function shrinkSurvivalBubble(amount) {
+            GameState.pBubbleSize = Math.max(0, GameState.pBubbleSize - amount);
+            document.getElementById('p-bubble').innerText = `${GameState.pBubbleSize}%`;
+            
+            // 縮小實體氣泡大小
+            const baseSize = 80 + (GameState.pBubbleSize * 1.7);
+            const vBubble = document.getElementById('visual-bubble');
+            vBubble.style.width = `${baseSize}px`;
+            vBubble.style.height = `${baseSize}px`;
+
+            if (GameState.pBubbleSize <= 19) {
+                endLevel2Game(false);
+            }
+        }
+
+        // 結束第二關
+        function endLevel2Game(success) {
+            GameState.level2Active = false;
+            clearInterval(GameState.pInterval);
+            clearInterval(GameState.pSpawnInterval);
+
+            if (success && GameState.pBubbleSize >= 20) {
+                SoundEffects.playLevelClear();
+                updateLocksUI();
+                showMsg("理智防線完好！", "你成功的過濾了所有極端情緒標題，生存氣泡依舊穩固，取得 P 密碼鎖！即將進入第三關。", "success");
+                setTimeout(() => {
+                    closeMsgBox();
+                    initLevel3Screen();
+                }, 2000);
+            } else {
+                SoundEffects.playWrong();
+                showScreen('screen-fail');
+            }
+        }
+
+        function initLevel3Screen() {
+            showScreen('screen-level3');
+            updateLocksUI();
+            GameState.eSelectedCards = [null, null, null];
+            
+            // 清理插槽 UI
+            document.getElementById('e-slot-text-1').innerText = "尚未選擇 (等待卡片放入)";
+            document.getElementById('e-slot-text-1').className = "text-lg text-slate-500 mt-2 font-medium";
+            document.getElementById('e-slot-text-2').innerText = "尚未選擇 (等待卡片放入)";
+            document.getElementById('e-slot-text-2').className = "text-lg text-slate-500 mt-2 font-medium";
+            document.getElementById('e-slot-text-3').innerText = "尚未選擇 (等待卡片放入)";
+            document.getElementById('e-slot-text-3').className = "text-lg text-slate-500 mt-2 font-medium";
+
+            // 打亂並渲染 9 張卡片 (加寬且使用 text-xl/18px 以上)
+            const shuffled = [...level3Cards].sort(() => Math.random() - 0.5);
+            const container = document.getElementById('e-cards-container');
+            container.innerHTML = '';
+
+            shuffled.forEach(card => {
+                const el = document.createElement('div');
+                el.className = "bg-white border-2 border-slate-200 p-4 rounded-xl cursor-pointer text-lg md:text-xl font-medium leading-relaxed transition-all hover:bg-indigo-50 hover:border-indigo-400 select-none bubble-item shadow-sm text-slate-800";
+                el.id = `e-card-${card.id}`;
+                el.innerText = card.text;
+                el.onclick = () => selectLevel3Card(card);
+                container.appendChild(el);
+            });
+        }
+
+        // 點擊選擇卡片
+        function selectLevel3Card(card) {
+            SoundEffects.playClick();
+            
+            // 先找該卡片是否已被選在任何插槽中，若是則移除
+            const alreadyIdx = GameState.eSelectedCards.findIndex(c => c && c.id === card.id);
+            if (alreadyIdx !== -1) {
+                GameState.eSelectedCards[alreadyIdx] = null;
+                const slotText = document.getElementById(`e-slot-text-${alreadyIdx + 1}`);
+                slotText.innerText = "尚未選擇 (等待卡片放入)";
+                slotText.className = "text-lg text-slate-500 mt-2 font-medium";
+                
+                const cardEl = document.getElementById(`e-card-${card.id}`);
+                cardEl.className = "bg-white border-2 border-slate-200 p-4 rounded-xl cursor-pointer text-lg md:text-xl font-medium leading-relaxed transition-all hover:bg-indigo-50 hover:border-indigo-400 select-none bubble-item shadow-sm text-slate-800";
+                return;
+            }
+
+            // 根據卡片的報導偏向類型放入對應插槽 (1: 開發派, 2: 環保派, 3: 中立)
+            const targetSlotIdx = card.type - 1; 
+            
+            // 如果該插槽已有卡片，先將原卡片恢復原狀
+            const prevCard = GameState.eSelectedCards[targetSlotIdx];
+            if (prevCard) {
+                const prevCardEl = document.getElementById(`e-card-${prevCard.id}`);
+                if (prevCardEl) {
+                    prevCardEl.className = "bg-white border-2 border-slate-200 p-4 rounded-xl cursor-pointer text-lg md:text-xl font-medium leading-relaxed transition-all hover:bg-indigo-50 hover:border-indigo-400 select-none bubble-item shadow-sm text-slate-800";
+                }
+            }
+
+            // 將新卡放入插槽
+            GameState.eSelectedCards[targetSlotIdx] = card;
+            
+            const slotText = document.getElementById(`e-slot-text-${card.type}`);
+            slotText.innerText = card.text.substring(0, 24) + "...";
+            
+            let colorClass = "text-teal-700 font-extrabold mt-2";
+            if (card.type === 2) colorClass = "text-pink-700 font-extrabold mt-2";
+            if (card.type === 3) colorClass = "text-indigo-700 font-extrabold mt-2";
+            slotText.className = "text-lg " + colorClass;
+
+            // 高亮選取的卡片
+            const cardEl = document.getElementById(`e-card-${card.id}`);
+            cardEl.className = "bg-indigo-50 border-2 border-indigo-500 p-4 rounded-xl cursor-pointer text-lg md:text-xl font-bold leading-relaxed transition-all select-none shadow-[0_0_15px_rgba(99,102,241,0.15)] text-indigo-900";
+        }
+
+        // 提交驗證關卡三
+        function checkLevel3() {
+            const selected = GameState.eSelectedCards;
+            
+            // 檢查是否三個位置都選滿
+            if (selected.includes(null)) {
+                SoundEffects.playWrong();
+                showMsg("拼圖尚未完成", "你必須幫三種不同立場各找出一張代表性的報導卡片喔！", "danger");
+                return;
+            }
+
+            // 檢查這三張卡片是否全部都屬於目標事件（綠電建設事件: id 1, 2, 3）
+            const isAllTarget = selected.every(c => c.target === true);
+
+            if (isAllTarget) {
+                SoundEffects.playLevelClear();
+                updateLocksUI();
+                showMsg("獲得探索鑰匙！", "精彩的多元探索！你順利比對了「綠能發電廠」在開發派、環保派以及中立媒體中的不同敘事手法，獲得了全面客觀的視野！", "success");
+                setTimeout(() => {
+                    closeMsgBox();
+                    initLevel4Screen();
+                }, 2000);
+            } else {
+                SoundEffects.playWrong();
+                showMsg("立場比對錯誤", "這三張卡片中，有些不屬於同一個討論事件！或者是立場屬性配對錯誤。請再次閱讀並重新挑選！", "danger");
+            }
+        }
+
+        function initLevel4Screen() {
+            showScreen('screen-level4');
+            updateLocksUI();
+        }
+
+        // 提交最終思辨宣言
+        function submitFinalDeclaration() {
+            const before = document.getElementById('n-select-before').value;
+            const after = document.getElementById('n-select-after').value;
+            const action = document.getElementById('n-text-action').value.trim();
+
+            if (!before || !after) {
+                SoundEffects.playWrong();
+                showMsg("欄位未選取", "請先完成對【我原本看到的】以及【我探索後發現的】的反思下拉選取！", "danger");
+                return;
+            }
+
+            if (action.length < 10) {
+                SoundEffects.playWrong();
+                showMsg("字數不夠", "為了展現你的反思思辨決心，請在最後一欄「實踐行動」輸入至少 10 個字喔！", "danger");
+                return;
+            }
+
+            // 儲存宣告內容
+            GameState.declarationBefore = before;
+            GameState.declarationAfter = after;
+            GameState.declarationAction = action;
+
+            // 最終逃出
+            SoundEffects.playSuccess();
+            showScreen('screen-success');
+            updateLocksUI();
+
+            // 生成結算宣言
+            const summaryText = `「我原本在演算法之下，只被動看到了『${before}』；但當我主動探索後，我覺察到這個世界其實『${after}』。未來我更決定實踐：『${action}』。」`;
+            document.getElementById('summary-declaration').innerText = summaryText;
+        }
+
+        // 產生證書圖片並轉換成可保存的網頁圖片格式
+        function generateCertificate() {
+            SoundEffects.playSuccess();
+            const nameInput = document.getElementById('input-cert-name').value.trim();
+            if (!nameInput) {
+                showMsg("未輸入姓名", "請輸入您的姓名或暱稱，才能產生專屬證書喔！", "danger");
+                return;
+            }
+
+            // 更新證書中的名字與當前日期
+            document.getElementById('cert-name').innerText = nameInput;
+            const today = new Date();
+            const formattedDate = `${today.getFullYear()}/${String(today.getMonth() + 1).padStart(2, '0')}/${String(today.getDate()).padStart(2, '0')}`;
+            document.getElementById('cert-date').innerText = formattedDate;
+
+            // 顯示證書原始卡片 (html2canvas 需要其可見以利渲染)
+            const certSection = document.getElementById('certificate-section');
+            certSection.classList.remove('hidden');
+            certSection.classList.add('flex');
+
+            const certCard = document.getElementById('certificate-card');
+            const certImgOutput = document.getElementById('cert-image-output');
+            const downloadBox = document.getElementById('download-box');
+
+            // 暫時隱藏之前的渲染成品與下載按鈕
+            certImgOutput.classList.add('hidden');
+            downloadBox.classList.add('hidden');
+            downloadBox.classList.remove('flex');
+
+            // 給予 DOM 微小的渲染延遲後，再使用 html2canvas 進行截圖
+            setTimeout(() => {
+                html2canvas(certCard, {
+                    useCORS: true,
+                    scale: 2, // 2倍高解析度，確保列印與儲存清晰
+                    backgroundColor: null
+                }).then(canvas => {
+                    const imgData = canvas.toDataURL('image/png');
+                    certImgOutput.src = imgData;
+                    certImgOutput.classList.remove('hidden');
+                    
+                    downloadBox.classList.remove('hidden');
+                    downloadBox.classList.add('flex');
+                    
+                    // 平滑滾動到生成的圖片以提示使用者
+                    certImgOutput.scrollIntoView({ behavior: 'smooth' });
+                }).catch(err => {
+                    console.error("生成證書失敗:", err);
+                    showMsg("產生失敗", "抱歉，證書影像轉換失敗。請嘗試手動截圖畫面，或換一個瀏覽器再試一次！", "danger");
+                });
+            }, 300);
+        }
+
+        // 執行證書下載下載行為
+        function downloadGeneratedImage() {
+            SoundEffects.playClick();
+            const certImg = document.getElementById('cert-image-output');
+            if (!certImg || !certImg.src) {
+                showMsg("錯誤", "找不到已生成的證書圖片，請重新點選產印。", "danger");
+                return;
+            }
+            
+            // 使用 a 連結進行強制下載
+            const link = document.createElement('a');
+            link.href = certImg.src;
+            link.download = `氣泡大逃殺_結業證書_${document.getElementById('cert-name').innerText}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // 確保加載完成後才可執行，加強系統可靠性
+        window.onload = function() {
+            updateLocksUI();
+        }
+    </script>
+</body>
+</html>
